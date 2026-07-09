@@ -1,10 +1,11 @@
+#pragma once
 #include <iostream>
 #include <list>
 #include <vector>
 #include <cassert>
 
 static const size_t MAX_BYTES = 1024 * 256;
-static const size_t NFREE_LIST = 208; 
+static const size_t N_FREELIST = 208; 
 void *&nextObj(void *obj)
 {
     return *((void **)obj);
@@ -21,18 +22,20 @@ public:
         _freeList = obj;
     }
     // 删除
-    void pop()
+    void* pop()
     {
         assert(_freeList);
         void *obj = _freeList;
         _freeList = nextObj(obj);
+
+        return obj;
     }
     bool empty()
     {
         return _freeList == nullptr;
     }
 private:
-    void *_freeList;
+    void *_freeList = nullptr;
 };
 
 // 计算对象大小的内存对齐映射规则
@@ -95,45 +98,46 @@ public:
         }
         else if (bytes <= 64 * 1024)
         {
-            return _index(bytes - 1024, 1024) + group_array[0] + group_array[1] + group_array[2];
+            return _index(bytes - 1024 * 8, 1024) + group_array[0] + group_array[1] + group_array[2];
 
         }
         else if (bytes <= 256 * 1024)
         {
-            return _index(bytes - 1024, 8 * 1024) + group_array[0] + group_array[1] + group_array[2] + group_array[3];
+            return _index(bytes - 1024 * 64, 8 * 1024) + group_array[0] + group_array[1] + group_array[2] + group_array[3];
 
         }
         else 
         {
             assert(false);
-            return -1;
         }
+        return -1;
     }
 private:
-    // size, 对齐方式
-    static inline size_t _roundUp(size_t size, size_t alignNum)
+    // size, 对齐方式 size申请内存大小, alignNum对齐数
+    static inline size_t _roundUp(size_t bytes, size_t alignNum)
     {
-        size_t alignSize;
-        if (size % alignNum != 0)
+        size_t alignSize; // 对齐之后的大小
+        if (bytes % alignNum != 0)
         {
-            alignSize = (size / alignNum + 1) * alignNum;
+            alignSize = (bytes / alignNum + 1) * alignNum;
         }
         else
         {
-            alignSize = size;
+            alignSize = bytes;
         }
         return alignSize;
+
+        // return ((bytes + alignNum - 1) & ~(alignNum - 1));
     }
-    static inline size_t _index(size_t size, int alignNum)
+    static inline size_t _index(size_t bytes, int alignNum)
     {
-        size_t alignSize;
-        if (size % alignSize)
+        if (bytes % alignNum == 0)
         {
-            return size / alignNum - 1;
+            return bytes / alignNum - 1;
         }
         else
         {
-            return size / alignNum;
+            return bytes / alignNum;
         }
     }
 };

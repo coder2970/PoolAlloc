@@ -11,6 +11,7 @@ void* ThreadCache::allocate(size_t size)
     }
     else
     {
+        // freeList为空了, 向下一层去申请
         return fetchFromCenterCache(index, alignSize);
     }
 }
@@ -19,3 +20,6 @@ void ThreadCache::deAllocate(void *ptr, size_t size)
 {
 
 }
+
+void* ThreadCache::fetchFromCenterCache(size_t index, size_t size)
+{}

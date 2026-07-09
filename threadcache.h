@@ -13,5 +13,5 @@ public:
     // 从中心缓存获取对象
     void* fetchFromCenterCache(size_t index, size_t size);
 private:
-    FreeList _freeList[]; // 哈希桶
+    FreeList _freeList[N_FREELIST]; // 哈希桶
 };

@@ -18,8 +18,15 @@ void* ThreadCache::allocate(size_t size)
 
 void ThreadCache::deAllocate(void *ptr, size_t size)
 {
-
+    assert(ptr);
+    assert(size <= MAX_BYTES);
+    
+    // 找出映射的自由链表桶,并插入
+    size_t index = SizeClass::index(size);
+    _freeList[index].push(ptr);
 }
 
 void* ThreadCache::fetchFromCenterCache(size_t index, size_t size)
-{}
+{
+    return nullptr;
+}

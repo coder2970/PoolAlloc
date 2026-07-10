@@ -3,10 +3,11 @@
 #include <list>
 #include <vector>
 #include <cassert>
+#include <thread>
 
 static const size_t MAX_BYTES = 1024 * 256;
 static const size_t N_FREELIST = 208; 
-void *&nextObj(void *obj)
+static void *&nextObj(void *obj)
 {
     return *((void **)obj);
 }
@@ -116,7 +117,7 @@ private:
     // size, 对齐方式 size申请内存大小, alignNum对齐数
     static inline size_t _roundUp(size_t bytes, size_t alignNum)
     {
-        size_t alignSize; // 对齐之后的大小
+        size_t alignSize = 0; // 对齐之后的大小
         if (bytes % alignNum != 0)
         {
             alignSize = (bytes / alignNum + 1) * alignNum;

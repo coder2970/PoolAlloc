@@ -1,5 +1,7 @@
+#pragma once
 #include "common.h"
 
+// 每个线程独享一个ThreadCache
 class ThreadCache
 {
 public:
@@ -15,3 +17,6 @@ public:
 private:
     FreeList _freeList[N_FREELIST]; // 哈希桶
 };
+
+// TLS thread local storage
+static thread_local ThreadCache* pTLSThreadCache = nullptr;

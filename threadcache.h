@@ -9,7 +9,7 @@ public:
     void* allocate(size_t size);
 
 
-    // 释放空间
+    // 释放空间 
     // 根据size确定这块内存在哪个哈希桶上
     void deAllocate(void* ptr, size_t size);
     // 从中心缓存获取对象
@@ -19,4 +19,4 @@ private:
 };
 
 // TLS thread local storage
-static thread_local ThreadCache* pTLSThreadCache = nullptr;
+extern thread_local ThreadCache* pTLSThreadCache;

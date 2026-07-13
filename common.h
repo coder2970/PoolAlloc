@@ -4,9 +4,16 @@
 #include <vector>
 #include <cassert>
 #include <thread>
+#include <mutex>
+
+#ifdef _WIN64
+typedef unsigned long long PAGE_ID;
+#elif _WIN32
+typedef size_t PAGE_ID;
+#endif
 
 static const size_t MAX_BYTES = 1024 * 256;
-static const size_t N_FREELIST = 208; 
+static const size_t N_FREELIST = 208;
 static void *&nextObj(void *obj)
 {
     return *((void **)obj);
@@ -22,8 +29,14 @@ public:
         nextObj(obj) = _freeList;
         _freeList = obj;
     }
+    void pushRange(void *start, void *end)
+    {
+        nextObj(end) = _freeList;
+        _freeList = start;
+    }
+
     // 删除
-    void* pop()
+    void *pop()
     {
         assert(_freeList);
         void *obj = _freeList;
@@ -35,8 +48,15 @@ public:
     {
         return _freeList == nullptr;
     }
+
+    size_t &maxSize()
+    {
+        return _maxSize;
+    }
+
 private:
     void *_freeList = nullptr;
+    size_t _maxSize = 1;
 };
 
 // 计算对象大小的内存对齐映射规则
@@ -100,19 +120,30 @@ public:
         else if (bytes <= 64 * 1024)
         {
             return _index(bytes - 1024 * 8, 1024) + group_array[0] + group_array[1] + group_array[2];
-
         }
         else if (bytes <= 256 * 1024)
         {
             return _index(bytes - 1024 * 64, 8 * 1024) + group_array[0] + group_array[1] + group_array[2] + group_array[3];
-
         }
-        else 
+        else
         {
             assert(false);
         }
         return -1;
     }
+
+    // 一次threadcache从centralcache中获取对象数量
+    static size_t numMoveSize(size_t size) // size: 单个对象大小
+    {
+        assert(size > 0);
+        int num = MAX_BYTES / size;
+        if (num < 2)
+            num = 2;
+        if (num > 512)
+            num = 512;
+        return num;
+    }
+
 private:
     // size, 对齐方式 size申请内存大小, alignNum对齐数
     static inline size_t _roundUp(size_t bytes, size_t alignNum)
@@ -143,3 +174,51 @@ private:
     }
 };
 
+// 管理多个连续页大块内存跨度结构Span
+struct Span
+{
+    PAGE_ID _pageId = 0;   // 大块内存起始页号
+    size_t _n = 0;         // 页数量
+    Span *_next = nullptr; // 双向链表
+    Span *_prev = nullptr;
+
+    size_t _useCount = 0;       // 切好的小块内存被分配的计数
+    void *_freeLists = nullptr; // 切好的小块内存的自由链表
+};
+
+// 带头双向循环链表
+class SpanList
+{
+public:
+    SpanList()
+    {
+        _head = new Span;
+        _head->_next = _head;
+        _head->_prev = _head;
+    }
+    void insert(Span *pos, Span *newSpan)
+    {
+        assert(pos);
+        assert(newSpan);
+        Span *prev = pos->_prev;
+        prev->_next = newSpan;
+        newSpan->_prev = prev;
+        newSpan->_next = pos;
+        pos->_prev = newSpan;
+    }
+    void erase(Span *pos)
+    {
+        assert(pos);
+        assert(pos != _head);
+        Span *prev = pos->_prev;
+        Span *next = pos->_next;
+
+        prev->_next = next;
+        next->_prev = prev;
+    }
+    
+    std::mutex _mtx; // 桶锁,多线程访问同一个桶时就需要加锁了, 不访问同一个桶则不需要加锁
+
+private:
+    Span *_head = nullptr;
+};
